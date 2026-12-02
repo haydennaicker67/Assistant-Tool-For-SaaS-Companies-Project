@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { ChartSpec } from "@vizzly-sa/shared";
 import { useVizzlyConfig } from "../context";
+import { formatValue } from "../lib/formatters"; // P3 FIX
 
 // --- SUB-COMPONENT: PAGINATED TABLE ---
 function TableView({ data }: { data: ChartSpec }) {
@@ -32,7 +33,7 @@ function TableView({ data }: { data: ChartSpec }) {
                 <tr key={i} role="row" style={{ borderBottom: '1px solid var(--vizzly-border, #e5e7eb)' }}>
                   {data.columns.map((col) => (
                     <td key={col.name} role="cell" style={{ padding: '0.75rem 1rem', color: 'var(--vizzly-text, #111827)' }}>
-                      {String(row[col.name] ?? "")}
+                      {formatValue(row[col.name], col.format)}
                     </td>
                   ))}
                 </tr>
@@ -76,6 +77,7 @@ function BarChartView({ data }: { data: ChartSpec }) {
   const valueKey = data.columns[1]?.name;
   if (!labelKey || !valueKey) return <TableView data={data} />;
 
+  const valueCol = data.columns[1];
   const maxValue = Math.max(...data.rows.map(r => Number(r[valueKey]) || 0), 1);
 
   return (
@@ -85,7 +87,7 @@ function BarChartView({ data }: { data: ChartSpec }) {
         const heightPct = (val / maxValue) * 100;
         return (
           <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', position: 'relative' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--vizzly-text-muted, #6b7280)', marginBottom: '0.25rem' }}>{val}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--vizzly-text-muted, #6b7280)', marginBottom: '0.25rem' }}>{formatValue(val, valueCol?.format)}</div>
             <div style={{ width: '100%', backgroundColor: 'var(--vizzly-primary, #3b82f6)', height: `${heightPct}%`, borderRadius: '0.25rem 0.25rem 0 0', minHeight: '4px', transition: 'height 0.3s ease' }} />
             <div style={{ fontSize: '0.75rem', color: 'var(--vizzly-text, #374151)', marginTop: '0.5rem', textAlign: 'center', wordBreak: 'break-all' }}>
               {String(row[labelKey] ?? "")}
@@ -117,12 +119,7 @@ function LineChartView({ data }: { data: ChartSpec }) {
 
   return (
     <div style={{ width: '100%', overflowX: 'auto' }}>
-      <svg
-        role="img"
-        aria-label={`Line chart showing ${valueKey} by ${labelKey}`}
-        viewBox={`0 0 ${width} ${height}`}
-        style={{ width: '100%', height: '300px' }}
-      >
+      <svg role="img" aria-label={`Line chart showing ${valueKey} by ${labelKey}`} viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: '300px' }}>
         <title>{`Line chart of ${valueKey} by ${labelKey}`}</title>
         <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="var(--vizzly-border, #e5e7eb)" strokeWidth="2" />
         <polyline fill="none" stroke="var(--vizzly-primary, #3b82f6)" strokeWidth="3" points={points} strokeLinejoin="round" strokeLinecap="round" />
@@ -148,27 +145,16 @@ function PieChartView({ data }: { data: ChartSpec }) {
   const valueKey = data.columns[1]?.name;
   if (!labelKey || !valueKey) return <TableView data={data} />;
 
+  const valueCol = data.columns[1];
   const total = data.rows.reduce((sum, row) => sum + (Number(row[valueKey]) || 0), 0);
   if (total === 0) return <div style={{ textAlign: 'center', color: 'var(--vizzly-text-muted, #6b7280)' }}>Data values are 0</div>;
 
   let currentAngle = 0;
-  const colors = [
-    'var(--vizzly-chart-1, #3b82f6)',
-    'var(--vizzly-chart-2, #10b981)',
-    'var(--vizzly-chart-3, #f59e0b)',
-    'var(--vizzly-chart-4, #ef4444)',
-    'var(--vizzly-chart-5, #8b5cf6)',
-    'var(--vizzly-chart-6, #ec4899)'
-  ];
+  const colors = ['var(--vizzly-chart-1, #3b82f6)', 'var(--vizzly-chart-2, #10b981)', 'var(--vizzly-chart-3, #f59e0b)', 'var(--vizzly-chart-4, #ef4444)', 'var(--vizzly-chart-5, #8b5cf6)', 'var(--vizzly-chart-6, #ec4899)'];
 
   return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '2rem', padding: '1rem' }}>
-      <svg
-        role="img"
-        aria-label={`Pie chart showing ${valueKey} by ${labelKey}`}
-        viewBox="-1 -1 2 2"
-        style={{ width: '200px', height: '200px', transform: 'rotate(-90deg)' }}
-      >
+      <svg role="img" aria-label={`Pie chart showing ${valueKey} by ${labelKey}`} viewBox="-1 -1 2 2" style={{ width: '200px', height: '200px', transform: 'rotate(-90deg)' }}>
         <title>{`Pie chart of ${valueKey} by ${labelKey}`}</title>
         {data.rows.map((row, i) => {
           const val = Number(row[valueKey]) || 0;
@@ -191,7 +177,7 @@ function PieChartView({ data }: { data: ChartSpec }) {
         {data.rows.map((row, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: 'var(--vizzly-font-size, 0.875rem)' }}>
             <div style={{ width: '12px', height: '12px', backgroundColor: colors[i % colors.length], borderRadius: '2px' }} />
-            <span style={{ color: 'var(--vizzly-text, #374151)' }}>{String(row[labelKey] ?? "")}: <strong>{String(row[valueKey] ?? "")}</strong></span>
+            <span style={{ color: 'var(--vizzly-text, #374151)' }}>{String(row[labelKey] ?? "")}: <strong>{formatValue(row[valueKey], valueCol?.format)}</strong></span>
           </div>
         ))}
       </div>
@@ -210,7 +196,8 @@ export function Chart({ data, originalQuestion }: { data: ChartSpec, originalQue
     const headers = data.columns.map(c => c.label).join(",");
     const csvRows = data.rows.map(row => {
       return data.columns.map(col => {
-        const val = row[col.name];
+        // P3 FIX: Use formatted value in CSV
+        const val = formatValue(row[col.name], col.format);
         if (typeof val === "string") {
           let strVal = val;
           if (/^[=+\-@]/.test(strVal)) strVal = `'${strVal}`;
@@ -239,11 +226,7 @@ export function Chart({ data, originalQuestion }: { data: ChartSpec, originalQue
     try {
       await fetch(`${controlPlaneUrl}/v1/charts/save`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${embedToken}`,
-          "x-project-id": projectId,
-        },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${embedToken}`, "x-project-id": projectId },
         body: JSON.stringify({ title, question: originalQuestion || "", chartPayload: data }),
       });
       alert("Chart saved to dashboard!");
@@ -259,19 +242,12 @@ export function Chart({ data, originalQuestion }: { data: ChartSpec, originalQue
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', gap: '1rem' }}>
         <div style={{ flex: 1 }}>
           {data.meta.explanation && (
-            <p style={{ color: 'var(--vizzly-text-muted, #555)', fontSize: 'var(--vizzly-font-size, 0.875rem)', margin: 0 }}>
-              {data.meta.explanation}
-            </p>
+            <p style={{ color: 'var(--vizzly-text-muted, #555)', fontSize: 'var(--vizzly-font-size, 0.875rem)', margin: 0 }}>{data.meta.explanation}</p>
           )}
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           {data.rows.length > 0 && (
-            <select
-              value={activeChartType}
-              onChange={(e) => setActiveChartType(e.target.value as any)}
-              aria-label="Select chart type"
-              style={{ padding: '0.25rem', fontSize: '0.75rem', border: '1px solid var(--vizzly-border, #d1d5db)', borderRadius: 'var(--vizzly-radius, 0.375rem)', color: 'var(--vizzly-text-muted, #374151)', backgroundColor: 'var(--vizzly-surface, #fff)' }}
-            >
+            <select value={activeChartType} onChange={(e) => setActiveChartType(e.target.value as any)} aria-label="Select chart type" style={{ padding: '0.25rem', fontSize: '0.75rem', border: '1px solid var(--vizzly-border, #d1d5db)', borderRadius: 'var(--vizzly-radius, 0.375rem)', color: 'var(--vizzly-text-muted, #374151)', backgroundColor: 'var(--vizzly-surface, #fff)' }}>
               <option value="table">Table</option>
               <option value="bar">Bar Chart</option>
               <option value="line">Line Chart</option>
@@ -280,22 +256,13 @@ export function Chart({ data, originalQuestion }: { data: ChartSpec, originalQue
           )}
 
           {data.rows.length > 0 && (role === "editor" || role === "admin") && (
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              aria-label="Save chart to dashboard"
-              style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', fontWeight: '500', color: '#fff', backgroundColor: 'var(--vizzly-success, #10b981)', border: 'none', borderRadius: 'var(--vizzly-radius, 0.375rem)', cursor: 'pointer', whiteSpace: 'nowrap', opacity: saving ? 0.5 : 1 }}
-            >
+            <button onClick={handleSave} disabled={saving} aria-label="Save chart to dashboard" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', fontWeight: '500', color: '#fff', backgroundColor: 'var(--vizzly-success, #10b981)', border: 'none', borderRadius: 'var(--vizzly-radius, 0.375rem)', cursor: 'pointer', whiteSpace: 'nowrap', opacity: saving ? 0.5 : 1 }}>
               {saving ? "Saving..." : "Save to Dashboard"}
             </button>
           )}
 
           {data.rows.length > 0 && (role === "editor" || role === "admin") && (
-            <button
-              onClick={downloadCSV}
-              aria-label="Export data as CSV"
-              style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', fontWeight: '500', color: 'var(--vizzly-text-muted, #374151)', backgroundColor: 'var(--vizzly-surface-alt, #f3f4f6)', border: '1px solid var(--vizzly-border, #d1d5db)', borderRadius: 'var(--vizzly-radius, 0.375rem)', cursor: 'pointer', whiteSpace: 'nowrap' }}
-            >
+            <button onClick={downloadCSV} aria-label="Export data as CSV" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', fontWeight: '500', color: 'var(--vizzly-text-muted, #374151)', backgroundColor: 'var(--vizzly-surface-alt, #f3f4f6)', border: '1px solid var(--vizzly-border, #d1d5db)', borderRadius: 'var(--vizzly-radius, 0.375rem)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
               Export CSV
             </button>
           )}

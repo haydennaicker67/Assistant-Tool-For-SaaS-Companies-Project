@@ -82,6 +82,9 @@ export interface ColumnSpec {
   type: ColumnType;
   /** If this column is an aggregate, the metric it came from */
   metric?: string;
+
+  // P3 FIX: Format hint for currency, percent, etc.
+  format?: "currency" | "number" | "percent" | "duration";
 }
 
 /**

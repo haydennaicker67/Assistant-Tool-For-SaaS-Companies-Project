@@ -129,10 +129,17 @@ queryRoutes.post("/nl", authMiddleware, async (c) => {
     ? Object.keys(rows[0]).map(key => {
         const sampleVal = rows[0][key];
         const isNumeric = typeof sampleVal === "number" || isNumericString(sampleVal);
+        
+        // P3 FIX: Look up the format from the metric definition
+        const matchedMetric = layerRecord.layer.metrics?.find(
+          m => m.sqlExpression.toLowerCase().includes(key.toLowerCase())
+        );
+        
         return {
           name: key,
           label: key.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()),
           type: isNumeric ? "numeric" : "text" as any,
+          format: matchedMetric?.format,
         };
       })
     : [];
