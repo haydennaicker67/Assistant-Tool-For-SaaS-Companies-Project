@@ -2,16 +2,15 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { VizzlyProvider, NLQueryInput } from '@vizzly-sa/sdk'
+import { useToast } from '@/app/components/Toast'
 
 export function TestDashboardClient({ projectId }: { projectId: string }) {
+  const { showToast } = useToast()
   const [embedToken, setEmbedToken] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  
-  // useRef to prevent the infinite loop in React 18/19 strict mode
   const fetched = useRef(false)
 
   useEffect(() => {
-    // If we already fetched the token, do nothing
     if (fetched.current) return
     fetched.current = true
 
@@ -23,17 +22,18 @@ export function TestDashboardClient({ projectId }: { projectId: string }) {
         setEmbedToken(data.embedToken)
       } catch (err: any) {
         setError(err.message)
+        showToast(err.message, 'error')
       }
     }
     fetchToken()
-  }, [projectId])
+  }, [projectId, showToast])
 
   if (error) return <div className="text-red-500 p-4">Error: {error}</div>
   if (!embedToken) return <div className="text-gray-500 p-4">Generating secure session...</div>
 
   return (
-    <VizzlyProvider 
-      embedToken={embedToken} 
+    <VizzlyProvider
+      embedToken={embedToken}
       controlPlaneUrl={process.env.NEXT_PUBLIC_API_BASE_URL!}
       projectId={projectId}
     >

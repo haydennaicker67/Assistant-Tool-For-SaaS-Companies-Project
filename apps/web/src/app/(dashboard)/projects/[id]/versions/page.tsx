@@ -4,16 +4,19 @@ import { useEffect, useState, Suspense } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { fetchApi } from '@/utils/api'
+import { useToast } from '@/app/components/Toast'
 
 function VersionHistoryContent() {
   const params = useParams()
   const router = useRouter()
   const projectId = params.id as string
-  
+  const { showToast } = useToast()
+
   const [versions, setVersions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [diffVersion, setDiffVersion] = useState<any>(null)
   const [rollingBack, setRollingBack] = useState(false)
+  const [confirmRollbackId, setConfirmRollbackId] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchVersions() {
@@ -22,8 +25,8 @@ function VersionHistoryContent() {
         if (!res.ok) throw new Error('Failed to fetch versions')
         const data = await res.json()
         setVersions(data.versions)
-      } catch (err) {
-        console.error(err)
+      } catch (err: any) {
+        showToast(err.message, 'error')
       } finally {
         setLoading(false)
       }
@@ -38,27 +41,26 @@ function VersionHistoryContent() {
       const data = await res.json()
       setDiffVersion(data.layer)
     } catch (err) {
-      alert('Error loading diff')
+      showToast('Error loading diff', 'error')
     }
   }
 
-  const handleRollback = async (versionId: string) => {
-    if (!confirm("Are you sure you want to rollback to this version? This will overwrite your current semantic layer.")) return;
-    
+  const confirmRollback = async () => {
+    if (!confirmRollbackId) return
     setRollingBack(true)
     try {
-      const res = await fetchApi(`/v1/versions/${projectId}/${versionId}/rollback`, {
+      const res = await fetchApi(`/v1/versions/${projectId}/${confirmRollbackId}/rollback`, {
         method: 'POST'
       })
       if (!res.ok) throw new Error('Failed to rollback')
-      
-      alert('Successfully rolled back!')
+      showToast('Successfully rolled back!', 'success')
       router.push(`/projects/${projectId}/semantic-layer`)
       router.refresh()
     } catch (err: any) {
-      alert(err.message)
+      showToast(err.message, 'error')
     } finally {
       setRollingBack(false)
+      setConfirmRollbackId(null)
     }
   }
 
@@ -73,7 +75,6 @@ function VersionHistoryContent() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Version List */}
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-800">Published Versions</h2>
           {loading ? (
@@ -86,15 +87,15 @@ function VersionHistoryContent() {
                   <p className="text-sm text-gray-500">{new Date(v.createdAt).toLocaleString()}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button 
+                  <button
                     onClick={() => handleViewDiff(v.id)}
                     className="px-3 py-1.5 text-sm font-medium text-blue-600 bg-blue-50 rounded hover:bg-blue-100"
                   >
                     View Diff
                   </button>
                   {index !== 0 && (
-                    <button 
-                      onClick={() => handleRollback(v.id)}
+                    <button
+                      onClick={() => setConfirmRollbackId(v.id)}
                       disabled={rollingBack}
                       className="px-3 py-1.5 text-sm font-medium text-white bg-gray-900 rounded hover:bg-gray-800 disabled:opacity-50"
                     >
@@ -107,7 +108,6 @@ function VersionHistoryContent() {
           )}
         </div>
 
-        {/* Diff Viewer */}
         <div>
           <h2 className="text-lg font-semibold text-gray-800 mb-4">Diff Viewer</h2>
           {!diffVersion ? (
@@ -123,6 +123,33 @@ function VersionHistoryContent() {
           )}
         </div>
       </div>
+
+      {/* P5 FIX: In-page rollback confirmation */}
+      {confirmRollbackId && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
+            <h3 className="text-lg font-bold text-gray-900 mb-2">Confirm Rollback</h3>
+            <p className="text-gray-600 text-sm mb-6">
+              Are you sure you want to rollback? This will overwrite your current semantic layer with the selected version.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmRollbackId(null)}
+                className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmRollback}
+                disabled={rollingBack}
+                className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded hover:bg-red-700 disabled:opacity-50"
+              >
+                {rollingBack ? 'Rolling back...' : 'Yes, Rollback'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -4,17 +4,19 @@ import { useEffect, useState, Suspense } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchApi } from '@/utils/api'
+import { useToast } from '@/app/components/Toast'
 import YAML from 'yaml'
 
 function SemanticLayerContent() {
   const params = useParams()
   const projectId = params.id as string
-  
+  const { showToast } = useToast()
+
   const [layer, setLayer] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
-  const [privateKey, setPrivateKey] = useState<string | null>(null) // Renamed from embedSecret
+  const [privateKey, setPrivateKey] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchLayer() {
@@ -37,39 +39,36 @@ function SemanticLayerContent() {
     try {
       const res = await fetchApi(`/v1/projects/${projectId}/semantic-layer/publish`, {
         method: 'POST',
-        body: JSON.stringify({ layer }), 
+        body: JSON.stringify({ layer }),
       })
       if (!res.ok) throw new Error('Failed to publish')
       const data = await res.json()
-      
-      // Only set the private key if a new one was generated
-      if (data.privateKey) setPrivateKey(data.privateKey);
-      
-      alert(`Successfully published version ${data.version || ''}!`)
+      if (data.privateKey) setPrivateKey(data.privateKey)
+      showToast(`Successfully published version ${data.version || ''}!`, 'success')
     } catch (err: any) {
-      alert(err.message)
+      showToast(err.message, 'error')
     } finally {
       setPublishing(false)
     }
   }
 
   const downloadYAML = () => {
-    if (!layer) return;
-    const yamlString = YAML.stringify(layer);
-    const blob = new Blob([yamlString], { type: 'text/yaml' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `semantic_layer_${projectId}.yaml`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+    if (!layer) return
+    const yamlString = YAML.stringify(layer)
+    const blob = new Blob([yamlString], { type: 'text/yaml' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `semantic_layer_${projectId}.yaml`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
 
   const addMetric = () => {
     const newLayer = { ...layer }
     if (!newLayer.metrics) newLayer.metrics = []
-    newLayer.metrics.push({ name: "", label: "", description: "", sqlExpression: "" })
+    newLayer.metrics.push({ name: '', label: '', description: '', sqlExpression: '' })
     setLayer(newLayer)
   }
 
@@ -89,21 +88,21 @@ function SemanticLayerContent() {
           <h1 className="text-3xl font-bold text-gray-900">Review Semantic Layer</h1>
           <p className="text-gray-500 mt-1">Review the AI-generated descriptions and define custom metrics.</p>
         </div>
-        
+
         <div className="flex gap-4">
-          <button 
+          <button
             onClick={downloadYAML}
             className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md font-medium hover:bg-gray-200"
           >
             Export YAML
           </button>
-          <Link 
+          <Link
             href={`/projects/${projectId}/versions`}
             className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md font-medium hover:bg-gray-200"
           >
             Version History
           </Link>
-          <button 
+          <button
             onClick={handlePublish}
             disabled={publishing}
             className="px-4 py-2 bg-blue-600 text-white rounded-md font-medium hover:bg-blue-700 disabled:opacity-50"
@@ -138,8 +137,8 @@ function SemanticLayerContent() {
                     <td className="px-4 py-3 font-mono text-gray-800">{col.name}</td>
                     <td className="px-4 py-3 text-gray-500">{col.type}</td>
                     <td className="px-4 py-3">
-                      <input 
-                        type="text" 
+                      <input
+                        type="text"
                         defaultValue={col.description}
                         onChange={(e) => { col.description = e.target.value }}
                         className="w-full px-2 py-1 border border-transparent hover:border-gray-300 focus:border-blue-500 rounded"
@@ -152,11 +151,11 @@ function SemanticLayerContent() {
                       <input type="checkbox" defaultChecked={col.isMeasure} onChange={(e) => { col.isMeasure = e.target.checked }} className="w-4 h-4 text-blue-600" />
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <input 
-                        type="checkbox" 
-                        defaultChecked={col.isSensitive} 
-                        onChange={(e) => { col.isSensitive = e.target.checked }} 
-                        className="w-4 h-4 text-red-600" 
+                      <input
+                        type="checkbox"
+                        defaultChecked={col.isSensitive}
+                        onChange={(e) => { col.isSensitive = e.target.checked }}
+                        className="w-4 h-4 text-red-600"
                         title="If checked, the AI will never see this column"
                       />
                     </td>
@@ -187,42 +186,42 @@ function SemanticLayerContent() {
               <div key={i} className="grid grid-cols-12 gap-4 items-start p-4 bg-gray-50 rounded-lg border">
                 <div className="col-span-3">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Name</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={metric.name}
                     onChange={(e) => updateMetric(i, 'name', e.target.value)}
                     placeholder="e.g. revenue"
-                    className="w-full px-2 py-1 text-sm border rounded" 
+                    className="w-full px-2 py-1 text-sm border rounded"
                   />
                 </div>
                 <div className="col-span-3">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Label</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={metric.label}
                     onChange={(e) => updateMetric(i, 'label', e.target.value)}
                     placeholder="e.g. Total Revenue"
-                    className="w-full px-2 py-1 text-sm border rounded" 
+                    className="w-full px-2 py-1 text-sm border rounded"
                   />
                 </div>
                 <div className="col-span-6">
                   <label className="block text-xs font-medium text-gray-700 mb-1">SQL Expression</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={metric.sqlExpression}
                     onChange={(e) => updateMetric(i, 'sqlExpression', e.target.value)}
                     placeholder="e.g. SUM(orders.amount)"
-                    className="w-full px-2 py-1 text-sm font-mono border rounded" 
+                    className="w-full px-2 py-1 text-sm font-mono border rounded"
                   />
                 </div>
                 <div className="col-span-12">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Description</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={metric.description}
                     onChange={(e) => updateMetric(i, 'description', e.target.value)}
                     placeholder="What does this metric represent?"
-                    className="w-full px-2 py-1 text-sm border rounded" 
+                    className="w-full px-2 py-1 text-sm border rounded"
                   />
                 </div>
               </div>
@@ -235,20 +234,20 @@ function SemanticLayerContent() {
         <div className="mt-12 p-6 bg-blue-50 border border-blue-200 rounded-lg shadow-sm">
           <h2 className="text-xl font-bold text-blue-900 mb-2">Success! Your RSA Private Key</h2>
           <p className="text-sm text-blue-800 mb-4">
-            Save this key and put it in your backend's <code>.env</code> file. 
+            Save this key and put it in your backend's <code>.env</code> file.
             You will use it to sign JWTs for your end-users. <strong>This will only be shown once.</strong>
           </p>
           <div className="flex gap-2 mb-6">
-            <textarea 
-              readOnly 
+            <textarea
+              readOnly
               value={privateKey}
               rows={5}
               className="w-full px-3 py-2 font-mono text-xs bg-white border border-blue-300 rounded-md focus:outline-none"
             />
-            <button 
+            <button
               onClick={() => {
                 navigator.clipboard.writeText(privateKey)
-                alert('Copied to clipboard!')
+                showToast('Copied to clipboard!', 'success')
               }}
               className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 whitespace-nowrap self-start"
             >
@@ -256,7 +255,7 @@ function SemanticLayerContent() {
             </button>
           </div>
 
-          <Link 
+          <Link
             href={`/projects/${projectId}/dashboard`}
             className="inline-block px-6 py-3 bg-green-600 text-white rounded-md font-bold hover:bg-green-700 transition-colors"
           >

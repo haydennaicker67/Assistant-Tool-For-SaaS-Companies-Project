@@ -4,10 +4,14 @@ import { useEffect, useState, Suspense } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchApi } from '@/utils/api'
+import { useToast } from '@/app/components/Toast'
+
+export const metadata = { title: "Audit Log — Vizzly SA" };
 
 function AuditLogContent() {
   const params = useParams()
   const projectId = params.id as string
+  const { showToast } = useToast()
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -18,8 +22,8 @@ function AuditLogContent() {
         if (!res.ok) throw new Error('Failed to fetch logs')
         const data = await res.json()
         setLogs(data.logs)
-      } catch (err) {
-        console.error(err)
+      } catch (err: any) {
+        showToast(err.message, 'error')
       } finally {
         setLoading(false)
       }
@@ -37,6 +41,35 @@ function AuditLogContent() {
     return badges[action] || 'bg-gray-100 text-gray-800'
   }
 
+  // P5 FIX: Working Export CSV
+  const exportCSV = () => {
+    if (logs.length === 0) {
+      showToast('No logs to export', 'error')
+      return
+    }
+    const headers = ['Timestamp', 'Action', 'Actor', 'Details']
+    const csvRows = logs.map(log => [
+      new Date(log.createdAt).toISOString(),
+      log.action,
+      log.actorId,
+      log.action === 'query'
+        ? `"${(log.details.question || '').replace(/"/g, '""')}"`
+        : log.action === 'semantic_update'
+        ? `"${(log.details.message || '').replace(/"/g, '""')}"`
+        : `"${JSON.stringify(log.details).replace(/"/g, '""')}"`,
+    ])
+    const csvContent = [headers, ...csvRows].map(r => r.join(',')).join('\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `audit_log_${projectId}_${Date.now()}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    showToast('Audit log exported', 'success')
+  }
+
   return (
     <div className="p-8 max-w-5xl mx-auto">
       <div className="mb-8 flex justify-between items-end border-b pb-4">
@@ -47,7 +80,11 @@ function AuditLogContent() {
           <h1 className="text-3xl font-bold text-gray-900">Audit Log</h1>
           <p className="text-gray-500 mt-1">Track all activity across your environment for compliance.</p>
         </div>
-        <button className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded hover:bg-gray-800">
+        <button
+          onClick={exportCSV}
+          disabled={logs.length === 0}
+          className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded hover:bg-gray-800 disabled:opacity-50"
+        >
           Export CSV
         </button>
       </div>
@@ -87,8 +124,8 @@ function AuditLogContent() {
                       {log.actorId}
                     </td>
                     <td className="px-6 py-4 text-gray-600 truncate max-w-xs">
-                      {log.action === 'query' ? `"${log.details.question}"` : 
-                       log.action === 'semantic_update' ? log.details.message : 
+                      {log.action === 'query' ? `"${log.details.question}"` :
+                       log.action === 'semantic_update' ? log.details.message :
                        JSON.stringify(log.details)}
                     </td>
                   </tr>

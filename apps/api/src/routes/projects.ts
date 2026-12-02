@@ -200,3 +200,44 @@ projectRoutes.delete("/:id", async (c) => {
 
   return c.json({ ok: true, message: "Project deleted successfully" });
 });
+
+// P5 FIX: Project rename
+projectRoutes.patch("/:id", async (c) => {
+  const userId = c.get("userId");
+  const projectId = c.req.param("id");
+  const body = await c.req.json();
+
+  if (!body.name || typeof body.name !== "string") {
+    throw new AppError("invalid_request", "Name is required", 400);
+  }
+
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project || project.userId !== userId) {
+    throw new AppError("invalid_request", "Project not found or unauthorized", 404);
+  }
+
+  await db.update(projects).set({ name: body.name }).where(eq(projects.id, projectId));
+  return c.json({ ok: true });
+});
+
+// P5 FIX: Secret rotation
+projectRoutes.post("/:id/rotate-key", async (c) => {
+  const userId = c.get("userId");
+  const projectId = c.req.param("id");
+
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project || project.userId !== userId) {
+    throw new AppError("invalid_request", "Project not found or unauthorized", 404);
+  }
+
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+
+  await db.update(embedSecrets).set({ publicKey }).where(eq(embedSecrets.projectId, projectId));
+  await db.update(projects).set({ embedPrivateKeyEncrypted: encrypt(privateKey) }).where(eq(projects.id, projectId));
+
+  return c.json({ ok: true, privateKey });
+});
