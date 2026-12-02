@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { fetchApi } from '@/utils/api'
 import { useToast } from '@/app/components/Toast'
 
-export const metadata = { title: "Audit Log — Vizzly SA" };
 
 function AuditLogContent() {
   const params = useParams()

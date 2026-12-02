@@ -1,7 +1,6 @@
 import { Suspense } from 'react'
 import { ProjectsList } from './ProjectsList'
 
-export const metadata = { title: "Your Projects — Vizzly SA" };
 
 function ProjectsSkeleton() {
   return (

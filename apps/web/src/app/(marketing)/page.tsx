@@ -1,9 +1,5 @@
 import Link from 'next/link';
 
-export const metadata = {
-  title: "Vizzly SA — Embedded Analytics for South African SaaS",
-  description: "POPIA-compliant, AI-native analytics for SA SaaS. Data never leaves your database.",
-};
 
 export default function LandingPage() {
   return (
