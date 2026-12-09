@@ -5,7 +5,8 @@ import type { Env } from "../env";
 const testEnv: Env = {
   NODE_ENV: "test",
   PORT: 0,
-  LOG_LEVEL: "fatal" as Env["LOG_LEVEL"]
+  LOG_LEVEL: "fatal" as Env["LOG_LEVEL"],
+  GEMINI_MODEL_ID: "gemini-3.8-flash", // Q8 FIX: Required because of Zod default
 };
 
 describe("GET /health", () => {
