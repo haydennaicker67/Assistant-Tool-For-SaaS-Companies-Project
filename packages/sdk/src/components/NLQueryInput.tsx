@@ -6,12 +6,13 @@ import { FilterBar } from "./FilterBar";
 export function NLQueryInput({ placeholder = "Ask a question about your data..." }) {
   const [question, setQuestion] = useState("");
   const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(null);
-  const { data, loading, error, executeNLQuery } = useVizzlyQuery();
+  const { data, loading, error, executeNLQuery, clearHistory, history } = useVizzlyQuery();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
     executeNLQuery(question, dateRange || undefined);
+    setQuestion(""); // Clear input after submit for a cleaner conversational feel
   };
 
   return (
@@ -38,6 +39,19 @@ export function NLQueryInput({ placeholder = "Ask a question about your data..."
         </button>
       </form>
 
+      {/* V4 FIX: Show conversation context and allow clearing it */}
+      {history.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--vizzly-text-muted, #6b7280)' }}>
+          <span>{history.length / 2} turn{history.length / 2 !== 1 ? 's' : ''} in this conversation</span>
+          <button
+            onClick={clearHistory}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--vizzly-text-muted, #6b7280)', textDecoration: 'underline', fontSize: '0.75rem' }}
+          >
+            Start new conversation
+          </button>
+        </div>
+      )}
+
       {error === "LIMIT_EXCEEDED" ? (
         <div className="vizzly-limit-exceeded" style={{ padding: '1.5rem', backgroundColor: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '0.5rem', marginTop: '1rem', textAlign: 'center' }}>
           <h3 style={{ fontWeight: 'bold', color: '#92400e', marginBottom: '0.5rem', fontSize: '1.125rem' }}>
@@ -57,7 +71,7 @@ export function NLQueryInput({ placeholder = "Ask a question about your data..."
         </div>
       ) : null}
 
-      {data && !loading && <Chart data={data} />}
+      {data && !loading && <Chart data={data} originalQuestion={history[history.length - 2]?.content} />}
     </div>
   );
 }

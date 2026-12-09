@@ -26,7 +26,14 @@ const nlRequestSchema = z.object({
   dateRange: z.object({
     from: z.string(),
     to: z.string()
-  }).optional()
+  }).optional(),
+  // V4 FIX: Conversation history (no hard limit, controlled by SDK)
+  conversationHistory: z.array(
+    z.object({
+      role: z.enum(["user", "assistant"]),
+      content: z.string(),
+    })
+  ).optional(),
 });
 
 queryRoutes.post("/nl", authMiddleware, async (c) => {
@@ -51,7 +58,7 @@ queryRoutes.post("/nl", authMiddleware, async (c) => {
     throw new AppError("invalid_request", "Invalid payload", 400, parsed.error.message);
   }
 
-  const { question, dateRange } = parsed.data;
+  const { question, dateRange, conversationHistory } = parsed.data;
 
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
   if (!project) throw new AppError("invalid_request", "Project not found", 404);
@@ -86,7 +93,14 @@ queryRoutes.post("/nl", authMiddleware, async (c) => {
   const caCertificate = project.caCertificateEncrypted ? decrypt(project.caCertificateEncrypted) : null;
 
   logger.info({ questionLength: question.length }, "Generating SQL");
-  let { sql, explanation } = await generateSQL(question, layerRecord.layer, dateRange);
+  let { sql, explanation } = await generateSQL(
+    question, 
+    layerRecord.layer, 
+    dateRange,
+    undefined,
+    undefined,
+    conversationHistory // V4 FIX: Pass conversation history
+  );
 
   logger.info({ hasSql: !!sql }, "Validating SQL");
   let validatedSql = validateSQL(sql, layerRecord.layer);
@@ -103,9 +117,16 @@ queryRoutes.post("/nl", authMiddleware, async (c) => {
   } catch (err: any) {
     logger.warn({ err: err.message }, "Initial query failed, attempting self-correction");
     
-    // R3 FIX: Self-correction retry
+    // R3 FIX: Self-correction retry (also passes conversation history)
     try {
-      const correction = await generateSQL(question, layerRecord.layer, dateRange, err.message, sql);
+      const correction = await generateSQL(
+        question, 
+        layerRecord.layer, 
+        dateRange, 
+        err.message, 
+        sql,
+        conversationHistory // V4 FIX: Pass history to self-correction too
+      );
       sql = correction.sql;
       explanation = correction.explanation;
       validatedSql = validateSQL(sql, layerRecord.layer);
@@ -130,7 +151,6 @@ queryRoutes.post("/nl", authMiddleware, async (c) => {
         const sampleVal = rows[0][key];
         const isNumeric = typeof sampleVal === "number" || isNumericString(sampleVal);
         
-        // P3 FIX: Look up the format from the metric definition
         const matchedMetric = layerRecord.layer.metrics?.find(
           m => m.sqlExpression.toLowerCase().includes(key.toLowerCase())
         );

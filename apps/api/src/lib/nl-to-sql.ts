@@ -13,11 +13,11 @@ export async function generateSQL(
   question: string, 
   layer: SemanticLayer,
   dateRange?: { from: string; to: string },
-  previousError?: string, // R3 FIX: Accept the error for self-correction
-  previousSql?: string    // R3 FIX: Accept the bad SQL
+  previousError?: string,
+  previousSql?: string,
+  conversationHistory?: Array<{ role: "user" | "assistant"; content: string }>
 ): Promise<NLSQLResult> {
 
-  // S10 FIX: Strip out sensitive columns before sending to the AI
   const safeLayer = {
     ...layer,
     tables: layer.tables.map(table => ({
@@ -26,7 +26,6 @@ export async function generateSQL(
     }))
   };
 
-  // R2 FIX: Only send tables that are relevant to the question
   const questionLower = question.toLowerCase();
   const questionWords = questionLower.split(/\s+/).filter(w => w.length > 3);
 
@@ -56,7 +55,11 @@ export async function generateSQL(
     ? `IMPORTANT: The user has selected a date range. You MUST add a WHERE clause filtering the main timestamp column (e.g., created_at) between '${dateRange.from}' and '${dateRange.to}'.`
     : "";
 
-  // R3 FIX: Add the correction prompt if there was an error
+  // V4 FIX: Format conversation history for the AI
+  const historyPrompt = conversationHistory && conversationHistory.length > 0
+    ? `\n\nCONVERSATION HISTORY (use this to understand follow-up questions):\n${conversationHistory.map(t => `${t.role === "user" ? "User" : "Assistant"}: ${t.content}`).join("\n")}\n\nIMPORTANT: If the user's question is a follow-up (e.g., "now split by X", "and what about Y", "show that for Z"), combine the intent from the conversation history with the new question to write the correct SQL.`
+    : "";
+
   const correctionPrompt = previousError && previousSql 
     ? `\n\nIMPORTANT CORRECTION: You previously generated this SQL:\n${previousSql}\nBut the database returned this error:\n"${previousError}"\nPlease fix the SQL to resolve this error.`
     : "";
@@ -77,6 +80,7 @@ Custom Metrics (Use these exact SQL expressions when the user asks for these con
 ${metricsPrompt}
 
 ${dateInstruction}
+${historyPrompt}
 ${correctionPrompt}
 
 Rules:
