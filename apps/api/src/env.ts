@@ -16,7 +16,13 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().optional(),
    /** Populated in Step 5. Optional here so Step 3 boots standalone. */
   EMBED_JWT_SECRET: z.string().min(32).optional(),
-  OPENAI_API_KEY: z.string().optional()
+  
+  // AI Provider Keys
+  OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  
+  // Q8 FIX: Configurable Gemini model ID (fallback to current default)
+  GEMINI_MODEL_ID: z.string().default("gemini-3.8-flash"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

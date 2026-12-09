@@ -65,7 +65,7 @@ export async function generateSQL(
   while (retries > 0) {
     try {
       const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
+        model: process.env.GEMINI_MODEL_ID || "gemini-3.8-flash",
         contents: `Question: ${question}`,
         config: {
           systemInstruction: `You are an expert PostgreSQL developer. Write a single, safe SELECT query to answer the user's question using ONLY the provided schema and custom metrics.

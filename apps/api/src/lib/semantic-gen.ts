@@ -23,7 +23,7 @@ export async function generateSemanticLayer(rawSchema: RawSchema[]): Promise<Sem
   }).join("\n\n");
 
   const response = await ai.models.generateContent({
-    model: "gemini-3.8-flash", 
+    model: process.env.GEMINI_MODEL_ID || "gemini-3.8-flash",
     contents: `Here is the raw PostgreSQL schema:\n\n${schemaPrompt}`,
     config: {
       systemInstruction: `You are an expert data engineer building a semantic layer for a SaaS analytics tool.
