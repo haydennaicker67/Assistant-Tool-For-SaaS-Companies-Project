@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -19,16 +20,35 @@ export default function LoginPage() {
     setLoading(true)
     setError(null)
 
-    const { error } = isSignUp 
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
+    if (isSignUp) {
+      const { error } = await supabase.auth.signUp({ email, password })
+      if (error) {
+        // Sign-up errors can be specific (e.g., "Email already registered")
+        setError(error.message)
+        setLoading(false)
+      } else {
+        router.push('/dashboard')
+        router.refresh()
+      }
     } else {
-      // CHANGED: Redirect to the dashboard instead of root
-      router.push('/dashboard') 
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      
+      if (error) {
+        // S28 FIX: Generic error — never reveal if email exists or password is wrong
+        setError('Invalid email or password. Please try again.')
+        setLoading(false)
+        return
+      }
+
+      // Check if MFA is required
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      
+      if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+        // User has MFA enrolled — redirect to challenge
+        router.push('/mfa-challenge')
+      } else {
+        router.push('/dashboard')
+      }
       router.refresh()
     }
   }
@@ -68,11 +88,19 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
           >
             {loading ? 'Processing...' : isSignUp ? 'Sign Up' : 'Sign In'}
           </button>
         </form>
+
+        {!isSignUp && (
+          <div className="text-center text-sm">
+            <Link href="/forgot-password" className="text-blue-600 hover:underline">
+              Forgot your password?
+            </Link>
+          </div>
+        )}
 
         <div className="text-center text-sm">
           <button 
